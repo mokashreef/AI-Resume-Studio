@@ -63,8 +63,11 @@ pub fn select_all(
     .map_err(|error| format!("Could not read a row: {error}"))?
   {
     let mut map = Map::new();
-    for index in 0..row.column_count() {
-      let column = row.column_name(index).unwrap_or("").to_string();
+    // `column_count`/`column_name` live on `Statement` (via `Row::as_ref`),
+    // not on `Row` itself.
+    let column_count = row.as_ref().column_count();
+    for index in 0..column_count {
+      let column = row.as_ref().column_name(index).unwrap_or("").to_string();
       let value: rusqlite::types::Value = row
         .get(index)
         .map_err(|error| format!("Could not read a column: {error}"))?;
