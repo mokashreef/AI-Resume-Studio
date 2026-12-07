@@ -1,0 +1,22 @@
+node_modules/
+dist/
+target/
+src-tauri/target/
+src-tauri/gen/
+src-tauri/dist/
+coverage/
+tsconfig.tsbuildinfo
+# tsc can emit next to sources if invoked with build mode/overrides; never ship those
+src/**/*.js
+src/**/*.js.map
+*.log
+.env
+.env.*
+.DS_Store
+*.local
+# Local application data and user backups must never be committed
+*.sqlite
+*.sqlite3
+*.db
+ai-resume-studio-backup-*.json
+backups/
