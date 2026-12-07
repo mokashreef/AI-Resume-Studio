@@ -1,0 +1,52 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "AI Resume Studio",
+  "version": "1.0.0",
+  "identifier": "ai.resume.studio",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "beforeBuildCommand": "npm run build",
+    "devUrl": "http://localhost:1420",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [
+      {
+        "label": "main",
+        "title": "AI Resume Studio",
+        "width": 1440,
+        "height": 900,
+        "minWidth": 980,
+        "minHeight": 640,
+        "resizable": true,
+        "center": true,
+        "visible": true
+      }
+    ],
+    "security": {
+      "csp": null,
+      "capabilities": ["default"]
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "category": "Productivity",
+    "publisher": "AI Resume Studio contributors",
+    "copyright": "Copyright (c) 2026 AI Resume Studio contributors",
+    "shortDescription": "Local-first, AI-assisted resume and cover letter studio.",
+    "longDescription": "A local-first desktop resume studio with AI-assisted import, job analysis, tailoring and export. Your data stays on your device and leaves only on explicit AI calls.",
+    "license": "MIT",
+    "icon": [
+      "icons/icon.ico",
+      "icons/icon.png",
+      "icons/icon-16.png",
+      "icons/icon-32.png",
+      "icons/icon-128.png",
+      "icons/icon-256.png",
+      "icons/icon-512.png"
+    ],
+    "resources": []
+  }
+}

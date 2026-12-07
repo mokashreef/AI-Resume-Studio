@@ -1,0 +1,44 @@
+[package]
+name = "ai-resume-studio"
+version = "1.0.0"
+description = "Local-first, AI-assisted desktop resume studio."
+license = "MIT"
+edition = "2021"
+rust-version = "1.77"
+
+[lib]
+name = "ai_resume_studio"
+crate-type = ["cdylib", "rlib"]
+
+[features]
+# The Tauri CLI reads `default` and strips this feature in `tauri dev` so the
+# webview loads the Vite dev server; release builds keep it and embed `dist/`.
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2" }
+tauri-plugin-dialog = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rusqlite = { version = "0.32", features = ["bundled"] }
+
+# Platform-native credential stores. Keeping these features per-target avoids
+# pulling Linux D-Bus dependencies into the Windows and macOS builds.
+[target.'cfg(target_os = "windows")'.dependencies]
+keyring = { version = "3", features = ["windows-native"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+keyring = { version = "3", features = ["apple-native"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+keyring = { version = "3", features = ["sync-secret-service", "crypto-rust"] }
+
+[profile.release]
+panic = "abort"
+codegen-units = 1
+lto = true
+opt-level = "z"
