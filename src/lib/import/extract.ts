@@ -1,5 +1,10 @@
 import type { ImportedCvDraft } from "@/types/analysis";
-import { buildPageText, type PdfTextItem } from "@/lib/import/pdfText";
+import {
+  buildPageText,
+  detectDocumentRtl,
+  extractItemsFromOperatorList,
+  type PdfTextItem,
+} from "@/lib/import/pdfText";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 
 export const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
@@ -31,34 +36,29 @@ async function extractPdf(buffer: ArrayBuffer): Promise<string> {
   }).promise;
 
   try {
-    const pages: string[] = [];
+    const pages: PdfTextItem[][] = [];
+    let firstPageHasImages = false;
+
     for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber += 1) {
       const page = await document.getPage(pageNumber);
-      const content = await page.getTextContent();
-      const items: PdfTextItem[] = [];
-      for (const item of content.items) {
-        if ("str" in item) items.push(item);
-      }
-      pages.push(buildPageText(items));
+      // The operator list preserves visual glyph order; getTextContent() runs
+      // a bidi transform that corrupts Arabic. See pdfText.ts.
+      const operators = await page.getOperatorList();
+      const extracted = extractItemsFromOperatorList(operators, pdfjs.OPS);
+      pages.push(extracted.items);
+      if (pageNumber === 1) firstPageHasImages = extracted.hasImages;
     }
 
-    const text = pages.join("\n\n").trim();
+    const documentRtl = detectDocumentRtl(pages.flat());
+    const text = pages
+      .map((items) => buildPageText(items, { documentRtl }))
+      .join("\n\n")
+      .trim();
     if (text.replace(/\s/g, "").length >= MIN_PDF_TEXT_CHARS) return text;
 
     // Almost no selectable text: distinguish a scan from an empty document by
     // checking whether the page actually paints an image.
-    const firstPage = await document.getPage(1);
-    const operators = await firstPage.getOperatorList();
-    const imageOperators = new Set<number>(
-      [
-        pdfjs.OPS.paintImageXObject,
-        pdfjs.OPS.paintInlineImageXObject,
-        pdfjs.OPS.paintImageMaskXObject,
-        pdfjs.OPS.paintImageXObjectRepeat,
-      ].filter((operator): operator is number => typeof operator === "number"),
-    );
-    const hasImages = operators.fnArray.some((operator) => imageOperators.has(operator));
-    throw new Error(hasImages ? "SCANNED_PDF" : "EMPTY_DOCUMENT");
+    throw new Error(firstPageHasImages ? "SCANNED_PDF" : "EMPTY_DOCUMENT");
   } finally {
     await document.destroy();
   }
