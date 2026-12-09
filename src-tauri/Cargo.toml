@@ -1,6 +1,6 @@
 [package]
 name = "ai-resume-studio"
-version = "1.0.0"
+version = "1.0.1"
 description = "Local-first, AI-assisted desktop resume studio."
 license = "MIT"
 edition = "2021"

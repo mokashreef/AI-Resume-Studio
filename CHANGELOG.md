@@ -6,6 +6,33 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-09
+
+### Fixed
+
+- Arabic and bilingual (Arabic/English) CV import now recognizes common Arabic
+  section headings and mixed-language headings, preventing profile data from
+  being misclassified.
+- Section recognition is more conservative: prompts, missing-information
+  reminders, and AI instructions are no longer treated as certifications or work
+  experience.
+- Import review preserves unrecognized content in an **Unclassified** section so
+  it can be reviewed instead of being silently dropped.
+
+### Added
+
+- Import review controls for unclassified items: move an item to the right
+  section or remove it before applying the import.
+- New AI Resume Studio logo and regenerated application icon set (Windows, macOS,
+  Linux).
+
+### Changed
+
+- Desktop release and Windows build workflows now support optional Authenticode
+  signing when a code-signing certificate is configured via repository secrets;
+  when no certificate is configured, builds remain unsigned and the workflows
+  still pass. Windows installers are unsigned unless signing is configured.
+
 ## [1.0.0] - 2026-12-09
 
 First release of AI Resume Studio: a local-first, AI-assisted resume and cover

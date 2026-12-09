@@ -16,20 +16,14 @@ truthful, job-tailored resumes, cover letters, and exports.
 
 [**Download the latest release →**](https://github.com/mokashreef/AI-Resume-Studio/releases/latest)
 
-Windows 10/11 (x64) installers:
+Installers are attached to each [GitHub Release](https://github.com/mokashreef/AI-Resume-Studio/releases) (Windows x64 NSIS .exe and MSI, plus macOS and Linux packages when produced by the release workflow).
 
-| File | Notes |
-| --- | --- |
-| `AI Resume Studio_1.0.0_x64-setup.exe` | Recommended for most users (NSIS installer). |
-| `AI Resume Studio_1.0.0_x64_en-US.msi` | Alternative installer for managed or enterprise installs. |
+Run the Windows installer, then launch **AI Resume Studio** from the Start menu.
 
-Run the installer, then launch **AI Resume Studio** from the Start menu.
-
-The Windows binaries are currently unsigned, so Windows SmartScreen may show a
-warning. Choose **More info → Run anyway**, and only download installers from
-this official GitHub repository.
-
-Linux and macOS packages are not part of the v1.0.0 release.
+Windows binaries are currently unsigned unless a code-signing certificate is
+configured for the release build, so Windows SmartScreen may show a warning.
+Choose **More info → Run anyway**, and only download installers from this
+official GitHub repository.
 
 ## Features
 
@@ -210,8 +204,9 @@ See [SECURITY.md](SECURITY.md) for reporting vulnerabilities.
 
 ## Current limitations
 
-- **Windows-only release for now.** v1.0.0 publishes unsigned Windows x64
-  installers (NSIS and MSI). Linux and macOS packages are not published yet.
+- **Release platform coverage.** v1.0.0 published Windows x64 installers (NSIS
+  and MSI). The desktop release workflow also builds macOS and Linux packages;
+  check the GitHub Release assets for what is available in each release.
 - **Scanned PDFs require OCR.** Importing an image-only/scanned PDF reports that
   OCR is required instead of returning empty or corrupted text.
 - **Tested AI providers:** Pollinations was exercised through a local relay;
@@ -224,8 +219,9 @@ See [SECURITY.md](SECURITY.md) for reporting vulnerabilities.
   dependencies.
 - **Free tiers are rate-limited.** The app reports quota errors and retries a
   stage once after the provider's retry delay; it does not bypass quotas.
-- **No code signing.** Windows and macOS artifacts are unsigned until signing
-  certificates are configured.
+- **No code signing configured.** Windows and macOS artifacts are unsigned
+  until signing certificates are configured; the release workflow supports
+  optional Windows Authenticode signing when secrets are present.
 
 ## Contributing
 
