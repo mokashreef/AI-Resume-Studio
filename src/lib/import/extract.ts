@@ -1,7 +1,11 @@
 import type { ImportedCvDraft } from "@/types/analysis";
+import { buildPageText, type PdfTextItem } from "@/lib/import/pdfText";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 
 export const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
+
+/** Below this many non-space characters a PDF is treated as unreadable. */
+const MIN_PDF_TEXT_CHARS = 40;
 
 export interface ExtractedFile {
   text: string;
@@ -19,30 +23,45 @@ export function detectFileType(file: File): ImportedCvDraft["fileType"] | null {
 
 async function extractPdf(buffer: ArrayBuffer): Promise<string> {
   const pdfjs = await import("pdfjs-dist");
-  pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+  // The Vite asset URL is only meaningful inside a browser/webview.
+  if (typeof window !== "undefined") pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
   const document = await pdfjs.getDocument({
     data: new Uint8Array(buffer),
     useSystemFonts: true,
   }).promise;
 
-  const pages: string[] = [];
-  for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber += 1) {
-    const page = await document.getPage(pageNumber);
-    const content = await page.getTextContent();
-    let lastY: number | null = null;
-    let pageText = "";
-    for (const item of content.items) {
-      if (!("str" in item)) continue;
-      const y = item.transform[5] as number;
-      if (lastY !== null && Math.abs(y - lastY) > 4) pageText += "\n";
-      else if (pageText && !pageText.endsWith(" ") && !pageText.endsWith("\n")) pageText += " ";
-      pageText += item.str;
-      lastY = y;
+  try {
+    const pages: string[] = [];
+    for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber += 1) {
+      const page = await document.getPage(pageNumber);
+      const content = await page.getTextContent();
+      const items: PdfTextItem[] = [];
+      for (const item of content.items) {
+        if ("str" in item) items.push(item);
+      }
+      pages.push(buildPageText(items));
     }
-    pages.push(pageText.replace(/[ \t]+\n/g, "\n").trim());
+
+    const text = pages.join("\n\n").trim();
+    if (text.replace(/\s/g, "").length >= MIN_PDF_TEXT_CHARS) return text;
+
+    // Almost no selectable text: distinguish a scan from an empty document by
+    // checking whether the page actually paints an image.
+    const firstPage = await document.getPage(1);
+    const operators = await firstPage.getOperatorList();
+    const imageOperators = new Set<number>(
+      [
+        pdfjs.OPS.paintImageXObject,
+        pdfjs.OPS.paintInlineImageXObject,
+        pdfjs.OPS.paintImageMaskXObject,
+        pdfjs.OPS.paintImageXObjectRepeat,
+      ].filter((operator): operator is number => typeof operator === "number"),
+    );
+    const hasImages = operators.fnArray.some((operator) => imageOperators.has(operator));
+    throw new Error(hasImages ? "SCANNED_PDF" : "EMPTY_DOCUMENT");
+  } finally {
+    await document.destroy();
   }
-  await document.destroy();
-  return pages.filter(Boolean).join("\n\n");
 }
 
 async function extractDocx(buffer: ArrayBuffer): Promise<string> {
@@ -64,9 +83,6 @@ export async function extractFileText(file: File): Promise<ExtractedFile> {
   else if (fileType === "docx") text = await extractDocx(buffer);
   else text = new TextDecoder("utf-8").decode(buffer);
 
-  if (fileType === "pdf" && text.replace(/\s/g, "").length < 40) {
-    throw new Error("SCANNED_PDF");
-  }
   if (!text.trim()) throw new Error("EMPTY_DOCUMENT");
 
   return { text: text.trim(), fileType, fileName: file.name };
