@@ -17,6 +17,7 @@
     "tauri": "tauri",
     "desktop:dev": "tauri dev",
     "desktop:build": "tauri build",
+    "icons": "tauri icon src/assets/brand/icon.svg -o src-tauri/icons",
     "verify:exports": "node scripts/verify-exports.mjs"
   },
   "dependencies": {

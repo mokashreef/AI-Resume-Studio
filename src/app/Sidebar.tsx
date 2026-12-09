@@ -8,18 +8,22 @@ import { ArrowUpRight, KeyRound, Sparkles } from "lucide-react";
 
 export function BrandMark({ size = 30 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden className="shrink-0">
-      <rect width="64" height="64" rx="14" fill="var(--color-rail-soft)" />
+    <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden className="shrink-0">
+      <rect x="6" y="6" width="88" height="88" rx="20" fill="var(--color-rail-soft)" />
+      <rect x="23" y="17" width="49" height="63" rx="8" fill="var(--color-rail-ink)" />
+      <rect x="31" y="31" width="16" height="4.4" rx="2.2" fill="var(--color-rail)" opacity="0.9" />
+      <rect x="31" y="43" width="27" height="4" rx="2" fill="var(--color-rail)" opacity="0.36" />
+      <rect x="31" y="54" width="20" height="4" rx="2" fill="var(--color-rail)" opacity="0.36" />
+      <rect x="31" y="66" width="11" height="3.4" rx="1.7" fill="var(--color-copper)" />
+      <circle cx="66" cy="67" r="12" fill="#62d0ac" />
       <path
-        d="M18 17h22a8 8 0 0 1 0 16H18z"
+        d="M60.8 67.5 L64.6 71.3 L71.4 62.7"
         fill="none"
-        stroke="var(--color-rail-ink)"
-        strokeWidth="3.2"
+        stroke="var(--color-rail)"
+        strokeWidth="3.6"
+        strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <path d="M18 41h16" stroke="#a86232" strokeWidth="3.2" strokeLinecap="round" />
-      <circle cx="45" cy="44" r="5.5" fill="none" stroke="#62d0ac" strokeWidth="2.4" />
-      <path d="M49 48l4 4" stroke="#62d0ac" strokeWidth="2.4" strokeLinecap="round" />
     </svg>
   );
 }
