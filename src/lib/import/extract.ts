@@ -66,7 +66,12 @@ async function extractPdf(buffer: ArrayBuffer): Promise<string> {
 
 async function extractDocx(buffer: ArrayBuffer): Promise<string> {
   const mammoth = await import("mammoth");
-  const result = await mammoth.extractRawText({ arrayBuffer: buffer });
+  // The browser build reads `arrayBuffer`; the Node build reads `buffer`. Pass
+  // both so extraction works in the webview and in Node tests.
+  const options = { arrayBuffer: buffer, buffer } as unknown as Parameters<
+    typeof mammoth.extractRawText
+  >[0];
+  const result = await mammoth.extractRawText(options);
   return result.value.replace(/\n{3,}/g, "\n\n").trim();
 }
 

@@ -5,6 +5,7 @@ import { parseWithSchema, flexibleString, stringArray } from "@/lib/ai/json";
 import { buildImportPrompt } from "@/lib/ai/prompts";
 import { newId } from "@/lib/db/helpers";
 import { parseCvLocally } from "@/lib/import/parseText";
+import { looksLikeCertification } from "@/lib/import/sections";
 
 const schema = z.object({
   personal: z
@@ -92,6 +93,7 @@ const schema = z.object({
       }),
     )
     .default([]),
+  unclassified: stringArray,
   notes: stringArray,
 });
 
@@ -170,14 +172,18 @@ export async function parseCvWithAI(
       endDate: normalizeDate(item.endDate),
       description: item.description ?? "",
     })),
-    certifications: data.certifications.map((item) => ({
-      id: newId("cert"),
-      name: item.name ?? "",
-      issuer: item.issuer ?? "",
-      issueDate: normalizeDate(item.issueDate),
-      credentialUrl: item.credentialUrl ?? "",
-      description: item.description ?? "",
-    })),
+    certifications: data.certifications
+      // Never let a prompt, placeholder or missing-information reminder through
+      // as a credential, even if the model mislabeled it.
+      .filter((item) => item.name && looksLikeCertification(item.name))
+      .map((item) => ({
+        id: newId("cert"),
+        name: item.name ?? "",
+        issuer: item.issuer ?? "",
+        issueDate: normalizeDate(item.issueDate),
+        credentialUrl: item.credentialUrl ?? "",
+        description: item.description ?? "",
+      })),
     skills: data.skills
       .filter((item) => (item.name ?? "").length > 0)
       .map((item) => ({
@@ -204,6 +210,7 @@ export async function parseCvWithAI(
         name: item.name ?? "",
         proficiency: pick(PROFICIENCIES, item.proficiency, "intermediate"),
       })),
+    unclassified: data.unclassified,
   };
 
   return {

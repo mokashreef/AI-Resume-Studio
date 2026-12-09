@@ -11,27 +11,16 @@ import type {
 } from "@/types/profile";
 import { newId } from "@/lib/db/helpers";
 import { normalize, knownSkillPhrases } from "@/lib/local/text";
-
-const SECTION_PATTERNS: Array<{ key: string; pattern: RegExp }> = [
-  { key: "summary", pattern: /^(professional\s+)?(summary|profile|objective|about me|الملخص|نبذة|الهدف الوظيفي)/i },
-  { key: "experience", pattern: /^(work\s+|professional\s+|employment\s+)?(experience|history|employment|الخبرة|الخبرات|السيرة العملية)/i },
-  { key: "education", pattern: /^(education|academic|qualifications|training|التعليم|المؤهلات|الدراسة|التدريب)/i },
-  { key: "skills", pattern: /^(technical\s+)?(skills|competencies|expertise|المهارات|الكفاءات)/i },
-  { key: "projects", pattern: /^(selected\s+)?(projects|portfolio|المشاريع|أعمال)/i },
-  { key: "certifications", pattern: /^(certifications?|courses?|licenses?|certificates?|الشهادات|الدورات|الرخص)/i },
-  { key: "languages", pattern: /^(languages|اللغات)/i },
-];
+import {
+  detectSectionHeading,
+  isInstructionOrPrompt,
+  looksLikeCertification,
+  PROFILE_SECTION_KEYS,
+  UNCLASSIFIED_SECTION_KEYS,
+  type SectionKey,
+} from "@/lib/import/sections";
 
 const BULLET_RE = /^[\s•·*\-–—▪◦]\s*/;
-
-function isHeading(line: string): string | null {
-  if (line.length > 70) return null;
-  const cleaned = line.replace(/[:：]+$/, "").trim();
-  for (const { key, pattern } of SECTION_PATTERNS) {
-    if (pattern.test(cleaned) && cleaned.split(/\s+/).length <= 6) return key;
-  }
-  return null;
-}
 
 function splitBlocks(lines: string[]): string[][] {
   const blocks: string[][] = [];
@@ -106,6 +95,8 @@ function extractDateRange(line: string): ParsedRange {
 const SOFT_CUES = /(communication|leadership|teamwork|problem solving|time management|customer service|negotiation|adaptab|التواصل|القيادة|العمل الجماعي|حل المشكلات|إدارة الوقت)/i;
 const LANGUAGE_NAMES = /^(arabic|english|french|spanish|german|italian|portuguese|russian|chinese|japanese|korean|turkish|hindi|urdu|dutch|polish|persian|العربية|الإنجليزية|الفرنسية|الألمانية|الإيطالية|الإسبانية|التركية|الروسية|الصينية|اليابانية|الفارسية|الأردية)/i;
 
+const EMPLOYMENT_CUES = /(شركة|مؤسسة|منظمة|عمل حر|مستقل|عملت|وظيفة|منصب|company|inc\.?|llc|ltd\.?|corp\.?|gmbh|at\s|freelance|self-employed|consultant|internship|متطوع|تدريب عملي)/i;
+
 function detectCategory(value: string): SkillCategory {
   if (SOFT_CUES.test(value)) return "soft";
   if (knownSkillPhrases.some((skill) => normalize(value).includes(normalize(skill)))) {
@@ -123,8 +114,14 @@ function splitSkills(text: string): string[] {
     .filter((item) => item.length > 1 && item.length < 60 && !/^(skills?|المهارات)$/i.test(item));
 }
 
-function parseExperienceBlock(block: string[]): Partial<Experience> | null {
-  if (!block.length) return null;
+interface ExperienceBlockResult {
+  experience: Partial<Experience> | null;
+  unclassified: string[];
+}
+
+function parseExperienceBlock(block: string[]): ExperienceBlockResult {
+  const unclassified: string[] = [];
+  if (!block.length) return { experience: null, unclassified };
   const header = block[0]!;
   const dateLine = block.slice(0, 3).find((line) => extractDateRange(line).start);
   const dates = dateLine ? extractDateRange(dateLine) : null;
@@ -142,129 +139,279 @@ function parseExperienceBlock(block: string[]): Partial<Experience> | null {
       company = next;
     }
   }
+
+  const hasTitleOrCompany = Boolean(title && company);
+  const hasDates = Boolean(dates?.start || dates?.current);
+  const looksLikeEmployment = EMPLOYMENT_CUES.test(block.join(" "));
+
+  // A block without a role, employer, date or employment signal is ambiguous.
+  // Rather than invent an employer (which would misclassify a project as a
+  // job), keep it for manual review.
+  if (!hasTitleOrCompany && !hasDates && !looksLikeEmployment) {
+    unclassified.push(...block);
+    return { experience: null, unclassified };
+  }
+
   const body = block.slice(bulletStart).filter((line) => line !== company && !extractDateRange(line).consumed);
   const bullets = body.map((line) => line.replace(/^[\s•·\-–—]+/, "").trim()).filter((line) => line.length > 3);
   const techLine = bullets.find((line) => /^(technologies|tools|stack|tech|الأدوات|التقنيات)\s*[:\-]/i.test(line));
   const technologies = techLine
     ? techLine.replace(/^(technologies|tools|stack|tech|الأدوات|التقنيات)\s*[:\-]\s*/i, "").split(/[,;|]/).map((t) => t.trim()).filter(Boolean)
     : [];
+
   return {
-    company: company.replace(/[|–—]$/, "").trim(),
-    jobTitle: title.trim(),
+    unclassified,
+    experience: {
+      company: company.replace(/[|–—]$/, "").trim(),
+      jobTitle: title.trim(),
+      location: "",
+      startDate: dates?.start ?? "",
+      endDate: dates?.end ?? "",
+      isCurrent: dates?.current ?? false,
+      responsibilities: bullets.filter((line) => line !== techLine),
+      achievements: [],
+      technologies,
+    },
+  };
+}
+
+const DEGREE_CUES = /(bachelor|master|phd|doctorate|diploma|degree|b\.?sc|m\.?sc|mba|بكالوريوس|ماجستير|دكتوراه|دبلوم|ليسانس)/i;
+const SECONDARY_CUES = /(high school|secondary|شهادة الثانوية|الثانوية العامة|ثانوية|التوجيهي|شهادة التوجيهي)/i;
+const INSTITUTION_CUES = /(university|college|institute|school|academy|جامعة|كلية|معهد|مدرسة|أكاديمية)/i;
+
+interface EducationBlockResult {
+  education: Partial<Education> | null;
+  unclassified: string[];
+}
+
+function parseEducationBlock(block: string[]): EducationBlockResult {
+  const unclassified: string[] = [];
+  if (!block.length) return { education: null, unclassified };
+  const header = block[0] ?? "";
+  const joined = block.join(" ");
+  const dates = extractDateRange(block.slice(0, 2).join(" "));
+
+  const degree = block.find((line) => DEGREE_CUES.test(line)) ?? "";
+  const secondary = block.find((line) => SECONDARY_CUES.test(line)) ?? "";
+  const institution = block.find((line) => INSTITUTION_CUES.test(line)) ?? "";
+
+  // An education entry must have a qualification/degree/secondary cue or an
+  // institution; a bare date or a stray line is not education.
+  if (!degree && !secondary && !institution && !dates.start && !dates.end) {
+    unclassified.push(...block);
+    return { education: null, unclassified };
+  }
+
+  const qualification = secondary || degree;
+  const kind = /phd|doctorate|دكتوراه/i.test(qualification)
+    ? "degree"
+    : /bachelor|master|mba|بكالوريوس|ماجستير|ليسانس|b\.?sc|m\.?sc/i.test(qualification)
+      ? "degree"
+      : /diploma|دبلوم/i.test(qualification)
+        ? "vocational"
+        : secondary
+          ? "secondary"
+          : "other";
+
+  return {
+    unclassified,
+    education: {
+      institution: institution || header,
+      qualification,
+      fieldOfStudy: "",
+      kind: kind as Education["kind"],
+      startDate: dates.start,
+      endDate: dates.end,
+      description: joined.slice(0, 400),
+    },
+  };
+}
+
+/** Extract contact details, scoping personal URLs to the header/contact area. */
+function extractContact(rawText: string, headerLines: string[]): {
+  fullName: string;
+  professionalTitle: string;
+  email: string;
+  phone: string;
+  location: string;
+  linkedin: string;
+  github: string;
+  portfolio: string;
+  website: string;
+} {
+  const email = rawText.match(/[\w.+-]+@[\w-]+\.[\w.]{2,}/)?.[0] ?? "";
+  const phone = rawText.match(/(?:\+?\d[\d\s().-]{7,}\d)/)?.[0]?.trim() ?? "";
+  const linkedin = rawText.match(/(?:https?:\/\/)?(?:www\.)?linkedin\.com\/[\w/%-]+/i)?.[0]?.trim() ?? "";
+  const github = rawText.match(/(?:https?:\/\/)?(?:www\.)?github\.com\/[\w-]+/i)?.[0]?.trim() ?? "";
+
+  const headerText = headerLines.join("\n");
+  const urls = headerText.match(/https?:\/\/[^\s)]+/gi) ?? [];
+  const personalUrls = urls.filter((url) => !/linkedin|github/i.test(url));
+
+  const nonEmpty = headerLines.map((line) => line.trim()).filter(Boolean);
+  const nameCandidate = nonEmpty
+    .map((line) => line.replace(/^(cv|resume|curriculum vitae|السيرة الذاتية)\s*[:\-]?/i, "").trim())
+    .find((line) => line.length > 2 && line.length < 60 && !line.includes("@") && !/\d{4}/.test(line) && !/https?:/i.test(line));
+  const titleCandidate = nonEmpty
+    .slice(1, 5)
+    .find(
+      (line) =>
+        line.length > 2 &&
+        line.length < 80 &&
+        line !== nameCandidate &&
+        !line.includes("@") &&
+        !/\d{3}/.test(line) &&
+        !/https?:/i.test(line),
+    );
+
+  return {
+    fullName: nameCandidate ?? "",
+    professionalTitle: titleCandidate ?? "",
+    email,
+    phone,
     location: "",
-    startDate: dates?.start ?? "",
-    endDate: dates?.end ?? "",
-    isCurrent: dates?.current ?? false,
-    responsibilities: bullets.filter((line) => line !== techLine),
-    achievements: [],
-    technologies,
+    linkedin,
+    github,
+    portfolio: personalUrls[0] ?? "",
+    website: personalUrls[1] ?? "",
   };
 }
 
 /**
  * Local CV parser. It is intentionally conservative: it only lifts text that is
  * present, and the import screen requires explicit approval of every item.
+ * Content under unrecognized, non-profile headings (missing-information
+ * reminders, AI instructions, interests) is preserved in `unclassified` and
+ * never silently folded into a profile field.
  */
 export function parseCvLocally(rawText: string, fileName: string, fileType: ImportedCvDraft["fileType"]): ImportedCvDraft {
   const lines = rawText.split(/\r?\n/);
   const notes: string[] = [];
-  const nonEmpty = lines.map((line) => line.trim()).filter(Boolean);
 
-  const email = rawText.match(/[\w.+-]+@[\w-]+\.[\w.]{2,}/)?.[0] ?? "";
-  const phone = rawText.match(/(?:\+?\d[\d\s().-]{7,}\d)/)?.[0]?.trim() ?? "";
-  const linkedin = rawText.match(/(?:https?:\/\/)?(?:www\.)?linkedin\.com\/[\w/%-]+/i)?.[0]?.trim() ?? "";
-  const github = rawText.match(/(?:https?:\/\/)?(?:www\.)?github\.com\/[\w-]+/i)?.[0]?.trim() ?? "";
-  const website = rawText.match(/https?:\/\/(?!.*(?:linkedin|github))[\w.-]+\.[a-z]{2,}[\w/.-]*/i)?.[0] ?? "";
-
-  const nameCandidate = nonEmpty
-    .slice(0, 4)
-    .map((line) => line.replace(/^(cv|resume|curriculum vitae|السيرة الذاتية)\s*[:\-]?/i, "").trim())
-    .find((line) => line.length > 2 && line.length < 60 && !line.includes("@") && !/\d{4}/.test(line) && !/https?:/i.test(line));
-  const titleCandidate = nonEmpty
-    .slice(0, 6)
-    .find(
-      (line, index) =>
-        index > 0 &&
-        line.length > 2 &&
-        line.length < 80 &&
-        line !== nameCandidate &&
-        !line.includes("@") &&
-        !/\d{3}/.test(line) &&
-        !isHeading(line),
-    );
-
+  // ---- Section detection -------------------------------------------------
   const sections: Record<string, string[]> = {};
   let current = "header";
+  let seenHeading = false;
+  let previousBlank = true;
+
   for (const raw of lines) {
-    const line = raw.trim();
-    const heading = line ? isHeading(line) : null;
+    const trimmed = raw.trim();
+    const heading = trimmed ? detectSectionHeading(trimmed) : null;
+
     if (heading) {
-      current = heading;
+      current = heading.key;
+      seenHeading = true;
+      sections[current] = sections[current] ?? [];
+      previousBlank = false;
+      continue;
+    }
+
+    if (!trimmed) {
+      previousBlank = true;
+      continue;
+    }
+
+    // A short, standalone line after a blank line that we cannot recognize is
+    // treated as an unknown heading. This keeps its body out of the previous
+    // recognized section (the original bug), without disturbing the header
+    // block that precedes any section.
+    const looksLikeUnknownHeading =
+      seenHeading &&
+      previousBlank &&
+      trimmed.length <= 60 &&
+      trimmed.split(/\s+/).length <= 6 &&
+      !BULLET_RE.test(raw) &&
+      !isInstructionOrPrompt(trimmed) &&
+      !/[؟?.،]$/.test(trimmed) &&
+      !/\d/.test(trimmed) &&
+      !/https?:/i.test(trimmed);
+
+    if (looksLikeUnknownHeading) {
+      current = "other";
+      previousBlank = false;
       sections[current] = sections[current] ?? [];
       continue;
     }
-    if (!line) continue;
+
     sections[current] = sections[current] ?? [];
     sections[current]!.push(raw);
+    previousBlank = false;
   }
 
+  const headerLines = sections.header ?? [];
+  const contact = extractContact(rawText, headerLines);
+  const summary = sections.summary?.join(" ").trim() ?? "";
+
+  // ---- Experience --------------------------------------------------------
   const experiences: Array<Partial<Experience>> = [];
+  const unclassified: string[] = [];
   if (sections.experience?.length) {
     for (const block of splitBlocks(sections.experience)) {
-      const parsed = parseExperienceBlock(block);
-      if (parsed && (parsed.jobTitle || parsed.company)) experiences.push(parsed);
+      const { experience, unclassified: leftovers } = parseExperienceBlock(block);
+      if (experience) experiences.push(experience);
+      unclassified.push(...leftovers);
     }
   }
-  if (!experiences.length) notes.push("No clearly formatted experience section was detected.");
+  if (!experiences.length && sections.experience?.length) {
+    notes.push("No clearly formatted experience entries were detected; ambiguous lines were kept for review.");
+  }
 
+  // ---- Education ---------------------------------------------------------
   const education: Array<Partial<Education>> = [];
   if (sections.education?.length) {
     for (const block of splitBlocks(sections.education)) {
-      const header = block[0] ?? "";
-      const dates = extractDateRange(block.slice(0, 2).join(" "));
-      const qualification = block.find((line) => /(bachelor|master|phd|diploma|degree|b\.?sc|m\.?sc|mba|بكالوريوس|ماجستير|دكتوراه|دبلوم)/i.test(line)) ?? "";
-      const institution = block.find((line) => /(university|college|institute|school|academy|جامعة|كلية|معهد|مدرسة|أكاديمية)/i.test(line)) ?? header;
-      education.push({
-        institution: institution !== header ? institution : header,
-        qualification,
-        fieldOfStudy: "",
-        kind: /phd|doctorate|دكتوراه/i.test(qualification) ? "degree" : /bachelor|master|mba|بكالوريوس|ماجستير|b\.?sc|m\.?sc/i.test(qualification) ? "degree" : /diploma|دبلوم/i.test(qualification) ? "vocational" : "other",
-        startDate: dates.start,
-        endDate: dates.end,
+      const { education: entry, unclassified: leftovers } = parseEducationBlock(block);
+      if (entry) education.push(entry);
+      unclassified.push(...leftovers);
+    }
+  }
+
+  // ---- Certifications ----------------------------------------------------
+  const certifications: Array<Partial<Certification>> = [];
+  if (sections.certifications?.length) {
+    for (const line of sectionBlocks(sections.certifications)) {
+      if (!looksLikeCertification(line)) {
+        unclassified.push(line);
+        continue;
+      }
+      const dates = extractDateRange(line);
+      let name = line.replace(dates.consumed, "").replace(/[\s|,–—:-]+$/, "").trim();
+      let issuer = "";
+      const split = name.split(/\s*[|–—]\s*/);
+      if (split.length > 1) {
+        name = split[0]!.trim();
+        issuer = split.slice(1).join(" — ").trim();
+      }
+      if (!name) continue;
+      certifications.push({
+        name,
+        issuer,
+        issueDate: dates.start,
+        credentialUrl: /https?:\/\/\S+/.exec(line)?.[0] ?? "",
         description: "",
       });
     }
   }
 
-  const certifications: Array<Partial<Certification>> = [];
-  if (sections.certifications?.length) {
-    sectionBlocks(sections.certifications).forEach((line) => {
-      const dates = extractDateRange(line);
-      certifications.push({
-        name: line.replace(dates.consumed, "").replace(/[\s|,–—-]+$/, "").trim(),
-        issuer: "",
-        issueDate: dates.start,
-        credentialUrl: "",
-        description: "",
-      });
-    });
-  }
-
+  // ---- Skills ------------------------------------------------------------
   const skills: Array<Partial<Skill>> = [];
   if (sections.skills?.length) {
-    const values = splitSkills(sections.skills.join(", "));
+    const values = splitSkills(sections.skills.join(", ")).filter((value) => !isInstructionOrPrompt(value));
     for (const value of values.slice(0, 40)) {
       skills.push({ name: value, category: detectCategory(value), proficiency: "intermediate", years: null });
     }
   }
 
+  // ---- Projects ----------------------------------------------------------
   const projects: Array<Partial<Project>> = [];
   if (sections.projects?.length) {
     for (const block of splitBlocks(sections.projects)) {
       const header = block[0] ?? "";
       const [namePart, ...rest] = header.split(/\s*[|–—]\s*/);
+      const name = namePart?.trim() ?? "";
+      if (!name) continue;
       projects.push({
-        name: namePart?.trim() ?? "",
+        name,
         role: rest.join(" — ").trim(),
         description: block.slice(1).join(" ").slice(0, 600),
         technologies: [],
@@ -275,6 +422,7 @@ export function parseCvLocally(rawText: string, fileName: string, fileType: Impo
     }
   }
 
+  // ---- Languages ---------------------------------------------------------
   const languages: Array<Partial<Language>> = [];
   if (sections.languages?.length) {
     for (const line of splitSkills(sections.languages.join(", "))) {
@@ -292,12 +440,22 @@ export function parseCvLocally(rawText: string, fileName: string, fileType: Impo
     }
   }
 
-  const summary = sections.summary?.join(" ").trim() ?? "";
+  // ---- Unclassified (preserved for review) -------------------------------
+  for (const key of Object.keys(sections)) {
+    if (key === "header" || key === "summary") continue;
+    if (PROFILE_SECTION_KEYS.has(key)) continue;
+    if (UNCLASSIFIED_SECTION_KEYS.has(key as SectionKey) || key === "other") {
+      for (const line of sections[key]!) {
+        const cleaned = line.replace(BULLET_RE, "").trim();
+        if (cleaned) unclassified.push(cleaned);
+      }
+    }
+  }
 
-  if (!contactsFound(email, phone)) {
+  if (!contactsFound(contact.email, contact.phone)) {
     notes.push("Contact details were only partially detected.");
   }
-  if (!sections.education?.length && !sections.experience?.length) {
+  if (!sections.education?.length && !sections.experience?.length && !sections.projects?.length && !sections.skills?.length) {
     notes.push("The file may use an unusual layout; review the extracted text and add sections manually.");
   }
 
@@ -308,24 +466,14 @@ export function parseCvLocally(rawText: string, fileName: string, fileType: Impo
     engine: "local",
     notes,
     proposal: {
-      personal: {
-        fullName: nameCandidate ?? "",
-        professionalTitle: titleCandidate ?? "",
-        email,
-        phone,
-        location: "",
-        linkedin,
-        github,
-        portfolio: website && !website.includes("linkedin") ? website : "",
-        website: "",
-        summary,
-      },
+      personal: { ...contact, summary },
       experiences,
       education,
       certifications,
       skills,
       projects,
       languages,
+      unclassified: [...new Set(unclassified)],
     },
   };
 }

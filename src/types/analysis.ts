@@ -85,6 +85,12 @@ export interface ImportedCvDraft {
     skills: Array<Partial<import("./profile").Skill>>;
     projects: Array<Partial<import("./profile").Project>>;
     languages: Array<Partial<import("./profile").Language>>;
+    /**
+     * Lines that could not be confidently mapped to a profile section
+     * (missing-information reminders, AI instructions, interests, or unknown
+     * sections). Preserved for manual review and never silently discarded.
+     */
+    unclassified: string[];
   };
   engine: "ai" | "local";
   notes: string[];
