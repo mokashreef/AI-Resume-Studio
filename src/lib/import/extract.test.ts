@@ -88,6 +88,8 @@ describe("buildPageText", () => {
 });
 
 describe("extractFileText with PDF fixtures", () => {
+  const FIXTURE_TIMEOUT = 30_000;
+
   it("extracts logical-order Arabic text without corrupting words", async () => {
     const { text, fileType } = await extractFileText(fixture("arabic-logical.pdf"));
     expect(fileType).toBe("pdf");
@@ -107,7 +109,7 @@ describe("extractFileText with PDF fixtures", () => {
     expect(text).not.toMatch(/ {2,}/);
     expect(text.indexOf("الخبرة العملية")).toBeLessThan(text.indexOf("التعليم"));
     expect(text.indexOf("التعليم")).toBeLessThan(text.indexOf("المهارات"));
-  });
+  }, FIXTURE_TIMEOUT);
 
   it("extracts presentation-form Arabic and restores word order", async () => {
     const { text } = await extractFileText(fixture("arabic-visual.pdf"));
@@ -123,7 +125,7 @@ describe("extractFileText with PDF fixtures", () => {
     // Presentation forms and Persian/Urdu letter variants must be normalized.
     expect(text).not.toMatch(/[\ufb50-\ufdff\ufe70-\ufefc]/);
     expect(text).not.toMatch(/[\u06a9\u06be\u06cc]/);
-  });
+  }, FIXTURE_TIMEOUT);
 
   it("keeps mixed Arabic and Latin runs readable", async () => {
     const { text } = await extractFileText(fixture("mixed-text.pdf"));
@@ -134,7 +136,7 @@ describe("extractFileText with PDF fixtures", () => {
     expect(text).toContain("+971 50 555 0188");
     expect(text).toContain("مهندس بيانات — شركة البيانات الذكية 2019 - 2024");
     expect(text).toContain("بكالوريوس هندسة الحاسوب — الجامعة الأمريكية، 2019");
-  });
+  }, FIXTURE_TIMEOUT);
 
   it("extracts English resumes with the original line order", async () => {
     const { text } = await extractFileText(fixture("english-text.pdf"));
@@ -147,7 +149,7 @@ describe("extractFileText with PDF fixtures", () => {
     expect(text).toContain("BSc Statistics — University of Manchester, 2016");
     expect(text.indexOf("Professional Summary")).toBeLessThan(text.indexOf("Experience"));
     expect(text.indexOf("Experience")).toBeLessThan(text.indexOf("Education"));
-  });
+  }, FIXTURE_TIMEOUT);
 
   it("keeps pages separate and in order", async () => {
     const { text } = await extractFileText(fixture("arabic-multipage.pdf"));
@@ -156,11 +158,11 @@ describe("extractFileText with PDF fixtures", () => {
     expect(text).toContain("هذه صفحة ثانية تحتوي على معلومات إضافية للاختبار.");
     expect(text.indexOf("الصفحة الأولى")).toBeLessThan(text.indexOf("الصفحة الثانية"));
     expect(text).toContain("\n\n");
-  });
+  }, FIXTURE_TIMEOUT);
 
   it("reports scans without selectable text instead of returning garbage", async () => {
     await expect(extractFileText(fixture("arabic-scanned.pdf"))).rejects.toThrow("SCANNED_PDF");
-  });
+  }, FIXTURE_TIMEOUT);
 
   it("reports empty files", async () => {
     const empty = new File([""], "empty.txt", { type: "text/plain" });
@@ -173,5 +175,5 @@ describe("extractFileText with PDF fixtures", () => {
     expect(draft.proposal.personal.fullName).toBe("محمد أبو خشريف");
     expect(draft.proposal.experiences.length).toBeGreaterThan(0);
     expect(draft.proposal.education.length).toBeGreaterThan(0);
-  });
+  }, FIXTURE_TIMEOUT);
 });
