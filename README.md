@@ -1,5 +1,7 @@
 # AI Resume Studio
 
+[![Latest release](https://img.shields.io/github/v/release/mokashreef/AI-Resume-Studio?label=download&style=flat-square)](https://github.com/mokashreef/AI-Resume-Studio/releases/latest)
+
 **Local-first, AI-assisted resume and cover letter studio for job seekers.**
 
 AI Resume Studio turns a single source of truth — your career profile — into
@@ -9,6 +11,25 @@ truthful, job-tailored resumes, cover letters, and exports.
 - **Truthful by design.** Claims come from your own profile, and a validation layer flags anything it cannot trace back to the profile.
 - **Works offline.** A deterministic local engine provides analysis and generation when no AI provider is configured.
 - **Provider-agnostic.** Use a free cloud tier, a paid API, or a model running on your own machine.
+
+## Download
+
+[**Download the latest release →**](https://github.com/mokashreef/AI-Resume-Studio/releases/latest)
+
+Windows 10/11 (x64) installers:
+
+| File | Notes |
+| --- | --- |
+| `AI Resume Studio_1.0.0_x64-setup.exe` | Recommended for most users (NSIS installer). |
+| `AI Resume Studio_1.0.0_x64_en-US.msi` | Alternative installer for managed or enterprise installs. |
+
+Run the installer, then launch **AI Resume Studio** from the Start menu.
+
+The Windows binaries are currently unsigned, so Windows SmartScreen may show a
+warning. Choose **More info → Run anyway**, and only download installers from
+this official GitHub repository.
+
+Linux and macOS packages are not part of the v1.0.0 release.
 
 ## Features
 
@@ -50,9 +71,8 @@ truthful, job-tailored resumes, cover letters, and exports.
 
 ## Screenshots
 
-Real screenshots will be added to `docs/screenshots/` before the first public
-release. They are intentionally not committed yet rather than using mock-ups.
-To see the current UI:
+No product screenshots are committed yet; they will be added when available
+rather than using mock-ups. To see the current UI:
 
 ```bash
 npm install
@@ -190,10 +210,10 @@ See [SECURITY.md](SECURITY.md) for reporting vulnerabilities.
 
 ## Current limitations
 
-- **Desktop installers are not published yet.** The Tauri shell is implemented
-  against the real backend, but this environment does not have a complete
-  Rust/MSVC toolchain, so no installer was built or smoke-tested here. The
-  `Desktop Release` workflow builds draft artifacts on a version tag.
+- **Windows-only release for now.** v1.0.0 publishes unsigned Windows x64
+  installers (NSIS and MSI). Linux and macOS packages are not published yet.
+- **Scanned PDFs require OCR.** Importing an image-only/scanned PDF reports that
+  OCR is required instead of returning empty or corrupted text.
 - **Tested AI providers:** Pollinations was exercised through a local relay;
   Ollama's endpoint was reachable but only an unsuitable 0.5B model was
   available. GitHub Models, OpenRouter, Groq, Mistral, Cerebras, Hugging Face,
