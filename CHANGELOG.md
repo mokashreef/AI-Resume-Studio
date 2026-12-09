@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-## [1.0.0] - 2026-12-07
+## [1.0.0] - 2026-12-09
 
 First release of AI Resume Studio: a local-first, AI-assisted resume and cover
 letter studio.
@@ -17,6 +17,10 @@ letter studio.
   education, certifications, skills, projects and languages.
 - CV import from PDF, DOCX, TXT and Markdown with local parsing and a review
   step before anything is written to the profile.
+- Arabic PDF extraction now rebuilds lines from glyph positions and advances,
+  preserving word order, mixed Arabic/Latin content, numbers, dates, e-mail
+  addresses and phone numbers. Image-only PDFs report that OCR is required
+  instead of returning empty text.
 - AI provider support for OpenAI-compatible endpoints, Anthropic and Google
   Gemini, plus local model servers (Ollama, LM Studio, llama.cpp).
 - One-click presets for GitHub Models, OpenRouter free models, Groq, Mistral,
@@ -52,8 +56,11 @@ letter studio.
 
 ### Known limitations
 
-- No desktop installer has been built or smoke-tested in this environment; see
-  `docs/DESKTOP.md`.
+- Windows x64 installers (NSIS and MSI) are published on GitHub Releases. They
+  are unsigned, so Windows SmartScreen may warn. Linux and macOS packages are
+  not published yet.
+- Scanned/image-only PDFs require OCR and are not extracted automatically; the
+  importer reports this instead of returning empty or corrupted text.
 - Only Pollinations was exercised end to end through a local relay. Ollama was
   reachable but only an unsuitable 0.5B model was available. Other providers
   were not verified with valid credentials. See `docs/AI_PROVIDERS.md`.
