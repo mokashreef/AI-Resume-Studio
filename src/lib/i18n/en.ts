@@ -264,6 +264,11 @@ export const en = {
   "import.detectedLanguages": "Languages",
   "import.acceptAll": "Select all",
   "import.analyzingWithAI": "Asking the AI provider to structure your CV…",
+  "import.unclassified": "Could not classify",
+  "import.unclassifiedHint": "These lines could not be confidently placed. Move them to a section or remove them before saving.",
+  "import.moveTo": "Move to",
+  "import.remove": "Remove",
+  "import.ignore": "Ignore",
 
   "analyzer.title": "Job description analyzer",
   "analyzer.subtitle": "Understand what a role really requires — and where your evidence stands.",

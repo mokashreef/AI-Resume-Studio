@@ -262,6 +262,11 @@ export const ar: TranslationDict = {
   "import.detectedLanguages": "اللغات",
   "import.acceptAll": "تحديد الكل",
   "import.analyzingWithAI": "جارٍ مطالبة مزوّد الذكاء الاصطناعي بتنظيم سيرتك…",
+  "import.unclassified": "عناصر غير مصنفة",
+  "import.unclassifiedHint": "تعذّر تصنيف هذه الأسطر بدقة. انقلها إلى قسم أو أزلها قبل الحفظ.",
+  "import.moveTo": "نقل إلى",
+  "import.remove": "إزالة",
+  "import.ignore": "تجاهل",
 
   "analyzer.title": "محلل وصف الوظيفة",
   "analyzer.subtitle": "افهم ما تتطلبه الوظيفة فعلًا — وأين تقف أدلتك.",

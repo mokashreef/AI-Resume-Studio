@@ -8,9 +8,11 @@ import {
   FileInput,
   FolderKanban,
   GraduationCap,
+  Inbox,
   Languages as LanguagesIcon,
   Loader2,
   Sparkles,
+  Trash2,
   UploadCloud,
   UserRound,
   Wrench,
@@ -33,6 +35,42 @@ import { importError } from "@/features/shared/errors";
 
 type Step = "upload" | "review" | "done";
 type MergeStrategy = "merge" | "replace";
+type ProposalSection = "experiences" | "education" | "skills" | "projects" | "certifications" | "languages";
+
+const SECTION_PREFIX: Record<ProposalSection, string> = {
+  experiences: "exp",
+  education: "edu",
+  skills: "skill",
+  projects: "proj",
+  certifications: "cert",
+  languages: "lang",
+};
+
+const MOVE_TARGETS: Array<{ key: ProposalSection; labelKey: TranslationKey }> = [
+  { key: "experiences", labelKey: "import.detectedExperience" },
+  { key: "education", labelKey: "import.detectedEducation" },
+  { key: "skills", labelKey: "import.detectedSkills" },
+  { key: "projects", labelKey: "import.detectedProjects" },
+  { key: "certifications", labelKey: "import.detectedCertifications" },
+  { key: "languages", labelKey: "import.detectedLanguages" },
+];
+
+function makeEntry(target: ProposalSection, text: string) {
+  switch (target) {
+    case "skills":
+      return { name: text, category: "technical" as const, proficiency: "intermediate" as const, years: null };
+    case "certifications":
+      return { name: text, issuer: "", issueDate: "", credentialUrl: "", description: "" };
+    case "experiences":
+      return { company: "", jobTitle: text, employmentType: "", location: "", startDate: "", endDate: "", isCurrent: false, responsibilities: [], achievements: [], technologies: [] };
+    case "education":
+      return { institution: "", qualification: text, fieldOfStudy: "", kind: "other" as const, location: "", startDate: "", endDate: "", description: "" };
+    case "projects":
+      return { name: text, description: "", role: "", technologies: [], achievements: [], projectUrl: "", repoUrl: "" };
+    case "languages":
+      return { name: text, proficiency: "intermediate" as const };
+  }
+}
 
 const personalFields: Array<{ key: keyof Profile["personal"]; labelKey: TranslationKey }> = [
   { key: "fullName", labelKey: "profile.fullName" },
@@ -92,6 +130,40 @@ export function ImportPage() {
     setSelected(keys);
   };
 
+  /** Re-select every item in a section after its list changes. */
+  const selectAllIn = (section: ProposalSection, length: number) => {
+    const prefix = SECTION_PREFIX[section];
+    setSelected((current) => {
+      const next = new Set(current);
+      for (const key of current) if (key.startsWith(`${prefix}:`)) next.delete(key);
+      for (let index = 0; index < length; index += 1) next.add(`${prefix}:${index}`);
+      return next;
+    });
+  };
+
+  const removeFrom = (section: ProposalSection, index: number) => {
+    if (!draft) return;
+    const list = draft.proposal[section].filter((_, itemIndex) => itemIndex !== index);
+    setDraft({ ...draft, proposal: { ...draft.proposal, [section]: list } });
+    selectAllIn(section, list.length);
+  };
+
+  const moveUnclassified = (index: number, target: ProposalSection) => {
+    if (!draft) return;
+    const text = draft.proposal.unclassified[index];
+    if (!text) return;
+    const unclassified = draft.proposal.unclassified.filter((_, itemIndex) => itemIndex !== index);
+    const list = [...draft.proposal[target], makeEntry(target, text)];
+    setDraft({ ...draft, proposal: { ...draft.proposal, unclassified, [target]: list } });
+    selectAllIn(target, list.length);
+  };
+
+  const removeUnclassified = (index: number) => {
+    if (!draft) return;
+    const unclassified = draft.proposal.unclassified.filter((_, itemIndex) => itemIndex !== index);
+    setDraft({ ...draft, proposal: { ...draft.proposal, unclassified } });
+  };
+
   const processFile = async (file: File) => {
     setError(null);
     if (file.size > MAX_IMPORT_BYTES) {
@@ -147,6 +219,7 @@ export function ImportPage() {
         skills: draft.proposal.skills.filter((_, index) => selected.has(`skill:${index}`)),
         projects: draft.proposal.projects.filter((_, index) => selected.has(`proj:${index}`)),
         languages: draft.proposal.languages.filter((_, index) => selected.has(`lang:${index}`)),
+        unclassified: [],
       },
     };
     const entities = draftToEntities(filtered);
@@ -195,6 +268,7 @@ export function ImportPage() {
         skills: draft.proposal.skills.length,
         projects: draft.proposal.projects.length,
         languages: draft.proposal.languages.length,
+        unclassified: draft.proposal.unclassified.length,
       }
     : null;
 
@@ -389,6 +463,18 @@ export function ImportPage() {
                           {item.responsibilities?.length ? ` · ${item.responsibilities.length}` : ""}
                         </span>
                       </span>
+                      <button
+                        type="button"
+                        className="ms-auto shrink-0 rounded p-1 text-[var(--color-muted)] hover:bg-[var(--color-raised)] hover:text-[var(--color-danger)]"
+                        aria-label={t("import.remove")}
+                        onClick={(event) => {
+                          event.preventDefault();
+                          event.stopPropagation();
+                          removeFrom("experiences", index);
+                        }}
+                      >
+                        <Trash2 size={12} />
+                      </button>
                     </label>
                   );
                 })}
@@ -416,6 +502,18 @@ export function ImportPage() {
                           {[item.institution, item.endDate].filter(Boolean).join(" · ")}
                         </span>
                       </span>
+                      <button
+                        type="button"
+                        className="ms-auto shrink-0 rounded p-1 text-[var(--color-muted)] hover:bg-[var(--color-raised)] hover:text-[var(--color-danger)]"
+                        aria-label={t("import.remove")}
+                        onClick={(event) => {
+                          event.preventDefault();
+                          event.stopPropagation();
+                          removeFrom("education", index);
+                        }}
+                      >
+                        <Trash2 size={12} />
+                      </button>
                     </label>
                   );
                 })}
@@ -464,6 +562,18 @@ export function ImportPage() {
                         <span className="block text-[12px] font-medium text-[var(--color-ink)]">{item.name || t("common.untitled")}</span>
                         <span className="line-clamp-2 block text-[10.5px] text-[var(--color-muted)]">{item.description}</span>
                       </span>
+                      <button
+                        type="button"
+                        className="ms-auto shrink-0 rounded p-1 text-[var(--color-muted)] hover:bg-[var(--color-raised)] hover:text-[var(--color-danger)]"
+                        aria-label={t("import.remove")}
+                        onClick={(event) => {
+                          event.preventDefault();
+                          event.stopPropagation();
+                          removeFrom("projects", index);
+                        }}
+                      >
+                        <Trash2 size={12} />
+                      </button>
                     </label>
                   );
                 })}
@@ -484,6 +594,18 @@ export function ImportPage() {
                         className="mt-0.5 h-3.5 w-3.5 accent-[var(--color-accent)]"
                       />
                       <span className="text-[11.5px] text-[var(--color-ink)]">{item.name}</span>
+                      <button
+                        type="button"
+                        className="ms-auto shrink-0 rounded p-1 text-[var(--color-muted)] hover:bg-[var(--color-raised)] hover:text-[var(--color-danger)]"
+                        aria-label={t("import.remove")}
+                        onClick={(event) => {
+                          event.preventDefault();
+                          event.stopPropagation();
+                          removeFrom("certifications", index);
+                        }}
+                      >
+                        <Trash2 size={12} />
+                      </button>
                     </label>
                   );
                 })}
@@ -510,6 +632,46 @@ export function ImportPage() {
                     );
                   })}
                 </div>
+              </div>
+            </ReviewCard>
+
+            <ReviewCard icon={<Inbox size={14} />} title={t("import.unclassified")} count={counts.unclassified}>
+              <div className="space-y-2">
+                {draft.proposal.unclassified.map((line, index) => (
+                  <div
+                    key={`un:${index}`}
+                    className="flex items-start gap-2 rounded-md border border-dashed border-[var(--color-line)] px-2 py-1.5"
+                  >
+                    <span className="min-w-0 flex-1 break-words text-[11.5px] text-[var(--color-ink-soft)]">{line}</span>
+                    <select
+                      defaultValue=""
+                      onChange={(event) => {
+                        const value = event.target.value;
+                        if (!value) return;
+                        moveUnclassified(index, value as ProposalSection);
+                      }}
+                      className="shrink-0 rounded border border-[var(--color-line)] bg-[var(--color-raised)] px-1 py-0.5 text-[10.5px] text-[var(--color-ink)]"
+                      aria-label={t("import.moveTo")}
+                    >
+                      <option value="">{t("import.moveTo")}</option>
+                      {MOVE_TARGETS.map((target) => (
+                        <option key={target.key} value={target.key}>
+                          {t(target.labelKey)}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      className="shrink-0 rounded p-1 text-[var(--color-muted)] hover:bg-[var(--color-raised)] hover:text-[var(--color-danger)]"
+                      aria-label={t("import.remove")}
+                      onClick={() => removeUnclassified(index)}
+                    >
+                      <Trash2 size={12} />
+                    </button>
+                  </div>
+                ))}
+                {counts.unclassified === 0 ? <p className="text-[11px] text-[var(--color-muted)]">{t("common.noResults")}</p> : null}
+                <p className="pt-1 text-[10.5px] leading-snug text-[var(--color-muted)]">{t("import.unclassifiedHint")}</p>
               </div>
             </ReviewCard>
           </div>
