@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { safeExternalUrl } from "./utils";
+import { formatMonth, safeExternalUrl } from "./utils";
 
 describe("safeExternalUrl", () => {
   it("accepts http(s) and bare domains", () => {
@@ -22,5 +22,15 @@ describe("safeExternalUrl", () => {
     }
     expect(safeExternalUrl(null)).toBeNull();
     expect(safeExternalUrl(undefined)).toBeNull();
+  });
+});
+
+describe("formatMonth", () => {
+  it("formats a valid YYYY-MM", () => {
+    expect(formatMonth("2026-01", "en")).toContain("2026");
+  });
+  it("does not roll an invalid month into another year", () => {
+    expect(formatMonth("2026-13", "en")).toBe("2026-13");
+    expect(formatMonth("2026-00", "en")).toBe("2026-00");
   });
 });
