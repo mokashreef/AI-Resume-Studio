@@ -24,7 +24,7 @@ import { PageHeader, Badge, EmptyState, Segmented } from "@/components/ui/Misc";
 import { Button } from "@/components/ui/Button";
 import { Field, Input, Select, Textarea } from "@/components/ui/Field";
 import { ConfirmDialog, Modal } from "@/components/ui/Modal";
-import { formatDate } from "@/lib/utils";
+import { formatDate, safeExternalUrl } from "@/lib/utils";
 
 const statusKeys: Record<ApplicationStatus, TranslationKey> = {
   interested: "status.interested",
@@ -240,9 +240,9 @@ export function ApplicationsPage() {
                     <span className="inline-flex items-center gap-1">
                       <BriefcaseBusiness size={11} /> {resumeTitle(application.resumeId)}
                     </span>
-                    {application.jobUrl ? (
+                    {safeExternalUrl(application.jobUrl) ? (
                       <a
-                        href={application.jobUrl}
+                        href={safeExternalUrl(application.jobUrl) ?? undefined}
                         target="_blank"
                         rel="noreferrer"
                         className="inline-flex items-center gap-1 text-[var(--color-accent)] hover:underline"
