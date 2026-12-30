@@ -100,3 +100,25 @@ export function relativeTime(value: string, language: AppLanguage): string {
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
+
+/**
+ * Return a safe http(s) URL for use as an href, or null.
+ * Stored values (typed in, or arriving via a restored backup) must never
+ * reach an anchor unchecked: javascript:/data:/vbscript: and
+ * protocol-relative URLs are rejected. A bare domain gets https://.
+ */
+export function safeExternalUrl(value: string | null | undefined): string | null {
+  const trimmed = (value ?? "").trim();
+  if (!trimmed || /[\u0000-\u0020\u007f]/.test(trimmed)) return null;
+  if (trimmed.startsWith("//")) return null;
+  const scheme = /^[a-z][a-z0-9+.-]*:/i.exec(trimmed)?.[0].toLowerCase();
+  if (scheme && scheme !== "http:" && scheme !== "https:") return null;
+  try {
+    const url = new URL(scheme ? trimmed : `https://${trimmed}`);
+    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+    if (!url.hostname.includes(".") && url.hostname !== "localhost") return null;
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
