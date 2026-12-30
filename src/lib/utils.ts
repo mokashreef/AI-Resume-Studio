@@ -34,7 +34,11 @@ export function formatMonth(value: string, language: AppLanguage): string {
   if (!value) return "";
   const match = /^(\d{4})-(\d{2})$/.exec(value);
   if (!match) return value;
-  const date = new Date(Number(match[1]), Number(match[2]) - 1, 1);
+  const month = Number(match[2]);
+  // Date() silently rolls 2026-13 into Jan 2027 and 2026-00 into Dec 2025;
+  // show the stored value instead of inventing a different month.
+  if (month < 1 || month > 12) return value;
+  const date = new Date(Number(match[1]), month - 1, 1);
   return new Intl.DateTimeFormat(intlLocale(language), { month: "short", year: "numeric" }).format(date);
 }
 
