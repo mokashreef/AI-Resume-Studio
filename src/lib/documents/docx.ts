@@ -32,7 +32,12 @@ function month(value: string, language: ResumeLanguage): string {
   if (!value) return "";
   const match = /^(\d{4})-(\d{2})/.exec(value);
   if (!match) return value;
-  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, 1));
+  const monthNumber = Number(match[2]);
+  // Date.UTC silently rolls 2026-13 into Jan 2027 and 2026-00 into Dec
+  // 2025; an exported resume must show the stored value, not invent a
+  // different month (same guard as formatMonth in lib/utils).
+  if (monthNumber < 1 || monthNumber > 12) return value;
+  const date = new Date(Date.UTC(Number(match[1]), monthNumber - 1, 1));
   return new Intl.DateTimeFormat(language === "ar" ? "ar-u-nu-latn" : "en", {
     month: "short",
     year: "numeric",

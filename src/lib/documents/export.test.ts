@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { buildResumeTxt, buildCoverLetterTxt } from "@/lib/documents/txt";
 import { buildResumeDocx } from "@/lib/documents/docx";
 import { exportFileName } from "@/lib/documents/export";
+import { pdfMonth } from "@/lib/documents/pdf/theme";
 import { exportError } from "@/features/shared/errors";
 import type { ResumeDocument } from "@/types/resume";
 
@@ -41,6 +42,41 @@ describe("document text export", () => {
     expect(text).toContain("Sara Al-Hassan");
     expect(text).toContain("Operations Manager");
     expect(text).toMatch(/professional summary/i);
+  });
+
+  it("does not roll an invalid YYYY-MM month into another year in TXT/PDF export", () => {
+    const withDates: ResumeDocument = {
+      ...document,
+      sections: [
+        {
+          id: "sec_exp",
+          type: "experience",
+          title: "Experience",
+          visible: true,
+          items: [
+            {
+              id: "exp_1",
+              role: "Engineer",
+              company: "Acme",
+              location: "",
+              startDate: "2026-13",
+              endDate: "2026-00",
+              current: false,
+              bullets: [],
+              technologies: [],
+            },
+          ],
+        },
+      ],
+    };
+    const text = buildResumeTxt(withDates);
+    expect(text).toContain("2026-13");
+    expect(text).toContain("2026-00");
+    expect(text).not.toContain("Jan 2027");
+    expect(text).not.toContain("Dec 2025");
+    expect(pdfMonth("2026-13", "en", "")).toBe("2026-13");
+    expect(pdfMonth("2026-00", "en", "")).toBe("2026-00");
+    expect(pdfMonth("2026-01", "en", "")).toContain("2026");
   });
 
   it("renders cover letter plain text", () => {
