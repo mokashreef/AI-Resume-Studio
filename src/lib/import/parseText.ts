@@ -133,7 +133,14 @@ function parseExperienceBlock(block: string[]): ExperienceBlockResult {
   const unclassified: string[] = [];
   if (!block.length) return { experience: null, unclassified };
   const header = block[0]!;
-  const dateLine = block.slice(0, 3).find((line) => extractDateRange(line).start);
+  // A range whose start month is impossible (2020-13) has start "" but a
+  // real end date; keying only on start dropped the whole range.
+  const dateLine = block
+    .slice(0, 3)
+    .find((line) => {
+      const range = extractDateRange(line);
+      return range.start || range.end;
+    });
   const dates = dateLine ? extractDateRange(dateLine) : null;
   const bulletStart = dates?.consumed ? block.indexOf(dateLine!) + 1 : 1;
   let title = header;
