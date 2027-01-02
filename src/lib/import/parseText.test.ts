@@ -270,3 +270,32 @@ describe("parseCvLocally with real file formats", () => {
     await expect(extractFileText(fileOf("arabic-scanned.pdf"))).rejects.toThrow("SCANNED_PDF");
   }, 30_000);
 });
+
+describe("parseCvLocally numeric date ranges", () => {
+  const resumeWithDates = (dates: string) => `
+Alex Johnson
+alex@example.com
+
+Work Experience
+Senior Engineer | Acme Corp | ${dates}
+- Built things.
+`;
+
+  it("keeps the month in MM/YYYY ranges instead of defaulting to January", () => {
+    const draft = parseCvLocally(resumeWithDates("06/2020 - 08/2022"), "cv.txt", "txt");
+    expect(draft.proposal.experiences[0]?.startDate).toBe("2020-06");
+    expect(draft.proposal.experiences[0]?.endDate).toBe("2022-08");
+  });
+
+  it("keeps the month in YYYY-MM ranges", () => {
+    const draft = parseCvLocally(resumeWithDates("2020-06 - 2022-08"), "cv.txt", "txt");
+    expect(draft.proposal.experiences[0]?.startDate).toBe("2020-06");
+    expect(draft.proposal.experiences[0]?.endDate).toBe("2022-08");
+  });
+
+  it("does not store an impossible month", () => {
+    const draft = parseCvLocally(resumeWithDates("2020-13 - 2022-08"), "cv.txt", "txt");
+    expect(draft.proposal.experiences[0]?.startDate).toBe("");
+    expect(draft.proposal.experiences[0]?.endDate).toBe("2022-08");
+  });
+});
