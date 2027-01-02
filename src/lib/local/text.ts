@@ -166,7 +166,11 @@ export function phrasesFromLine(line: string): string[] {
     .replace(/[.:;]$/, "")
     .trim();
   return cleaned
-    .split(/\s*(?:,|;|\/|·|•|\band\b|\bor\b|\bأو\b|\bو\b)\s*/)
+    // \b is ASCII-only in JS, so \bو\b / \bأو\b could never match and Arabic
+    // requirement lines were never split on their conjunctions. Use Unicode
+    // letter/number lookarounds instead, and accept the Arabic comma and
+    // semicolon as separators alongside their ASCII counterparts.
+    .split(/\s*(?:,|;|،|؛|\/|·|•|\band\b|\bor\b|(?<![\p{L}\p{N}])(?:أو|و)(?![\p{L}\p{N}]))\s*/u)
     .map((part) => part.trim())
     .filter((part) => part.length >= 2 && part.length <= 55)
     .slice(0, 12);
