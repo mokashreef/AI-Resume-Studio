@@ -58,7 +58,17 @@ function parseDate(value: string): string {
   if (!cleaned) return "";
   if (/present|current|الحالي|حتى الآن/i.test(cleaned)) return "";
   const iso = /((?:19|20)\d{2})-(\d{1,2})/.exec(cleaned);
-  if (iso) return `${iso[1]}-${iso[2]!.padStart(2, "0")}`;
+  if (iso) {
+    const month = Number(iso[2]);
+    // Never store an impossible month (2026-13); leave it blank for review
+    // instead of inventing a different month.
+    return month >= 1 && month <= 12 ? `${iso[1]}-${iso[2]!.padStart(2, "0")}` : "";
+  }
+  const slash = /^(\d{1,2})\/((?:19|20)\d{2})$/.exec(cleaned);
+  if (slash) {
+    const month = Number(slash[1]);
+    return month >= 1 && month <= 12 ? `${slash[2]}-${slash[1]!.padStart(2, "0")}` : "";
+  }
   const monthYear = /([A-Za-z\u0600-\u06FF]+)\s+((?:19|20)\d{2})/.exec(cleaned);
   if (monthYear) {
     const month = MONTHS[monthYear[1]!.toLowerCase()];
@@ -77,7 +87,7 @@ interface ParsedRange {
 
 function extractDateRange(line: string): ParsedRange {
   const range =
-    /((?:[A-Za-z\u0600-\u06FF]+\s+)?(?:19|20)\d{2}|\d{1,2}\/(?:19|20)\d{2})\s*(?:[–—\-]|to|until|إلى|حتى)\s*((?:[A-Za-z\u0600-\u06FF]+\s+)?(?:19|20)\d{2}|present|current|now|الحالي|حتى الآن)/i.exec(
+    /((?:19|20)\d{2}-\d{1,2}|\d{1,2}\/(?:19|20)\d{2}|(?:[A-Za-z\u0600-\u06FF]+\s+)?(?:19|20)\d{2})\s*(?:[–—\-]|to|until|إلى|حتى)\s*((?:19|20)\d{2}-\d{1,2}|\d{1,2}\/(?:19|20)\d{2}|(?:[A-Za-z\u0600-\u06FF]+\s+)?(?:19|20)\d{2}|present|current|now|الحالي|حتى الآن)/i.exec(
       line,
     );
   if (range) {
@@ -123,7 +133,14 @@ function parseExperienceBlock(block: string[]): ExperienceBlockResult {
   const unclassified: string[] = [];
   if (!block.length) return { experience: null, unclassified };
   const header = block[0]!;
-  const dateLine = block.slice(0, 3).find((line) => extractDateRange(line).start);
+  // A range whose start month is impossible (2020-13) has start "" but a
+  // real end date; keying only on start dropped the whole range.
+  const dateLine = block
+    .slice(0, 3)
+    .find((line) => {
+      const range = extractDateRange(line);
+      return range.start || range.end;
+    });
   const dates = dateLine ? extractDateRange(dateLine) : null;
   const bulletStart = dates?.consumed ? block.indexOf(dateLine!) + 1 : 1;
   let title = header;
